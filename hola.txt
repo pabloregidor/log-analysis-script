@@ -1,0 +1,2 @@
+Dec 23 13:44:56 mihost nginx[771]: 172.16.0.8 "GET /wp-login.php HTTP/1.1" 404 153 "-" "python-requests/2.31"
+Dec 23 13:45:02 mihost sshd[912]: Failed password for invalid user admin from 10.0.0.5 port 51234 ssh2

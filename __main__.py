@@ -1,6 +1,9 @@
 from pathlib import Path
+from parser import parse
 import sys
 import argparse 
+import time
+import os
 
 
 def main():
@@ -14,7 +17,23 @@ def main():
     focus_path = Path(args.path)
 
     if focus_path.is_file():
-        print(f"es el fichero {focus_path}")
+        
+        with open(focus_path, encoding="utf-8", errors="replace") as f:
+            f.seek(0,os.SEEK_END)
+            
+            try:
+                while(True):
+                    newLine = f.readline()
+                    
+                    if newLine:
+                        l = parse(newLine)
+                        print(l)
+                    else: 
+                        time.sleep(2)
+
+            except KeyboardInterrupt:
+                print("Bye")
+
     elif focus_path.is_dir():
         print(f"es el directorio {focus_path}")
     else:
