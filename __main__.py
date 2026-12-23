@@ -1,5 +1,8 @@
 from pathlib import Path
 from parser import parse
+from display import Dashboard, console
+from window import Window
+from rich.live import Live
 import sys
 import argparse 
 import time
@@ -16,20 +19,29 @@ def main():
     args = parser.parse_args()
     focus_path = Path(args.path)
 
+    window = Window(args.window, args.threshold)
+    dashboard = Dashboard(window)
+
+
     if focus_path.is_file():
         
         with open(focus_path, encoding="utf-8", errors="replace") as f:
             f.seek(0,os.SEEK_END)
             
             try:
-                while(True):
-                    newLine = f.readline()
-                    
-                    if newLine:
-                        l = parse(newLine)
-                        print(l)
-                    else: 
-                        time.sleep(2)
+                with Live(dashboard.render(), console=console, refresh_per_second=2) as live:
+                    while True:
+                        newLine = f.readline()
+
+                        if newLine:
+                            l = parse(newLine)
+                            if l:
+                                dashboard.add_event(l, window.insert(l))
+                            else:
+                                dashboard.add_malformed(newLine)
+                            dashboard.update(live)
+                        else:
+                            time.sleep(2)
 
             except KeyboardInterrupt:
                 print("Bye")
