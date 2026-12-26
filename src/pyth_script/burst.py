@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Self
 
-from event import Event
+from .event import Event
 
 
 @dataclass

@@ -7,8 +7,8 @@ from rich.live import Live
 from rich.panel import Panel
 from rich.table import Table
 
-from event import Event
-from window import Window
+from .event import Event
+from .window import Window
 
 console = Console()
 

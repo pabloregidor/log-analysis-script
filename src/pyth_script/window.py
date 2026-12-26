@@ -1,7 +1,7 @@
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
 
-from event import Event
+from .event import Event
 
 
 class Window:

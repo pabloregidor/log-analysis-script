@@ -1,6 +1,6 @@
 import re
 from datetime import datetime
-from event import Event
+from .event import Event
 
 PREDEFINED = [
     ("combined", re.compile(
