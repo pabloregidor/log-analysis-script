@@ -1,4 +1,4 @@
-# pyth-script
+# log-analysis-script
 
 Real-time log monitor built with Python, `asyncio`, and `rich`. It watches a single log file or the top level of a directory (`.log` and `.txt` files), parses incoming lines, and groups IPs that cross a threshold within a sliding window into bursts. Pass a VirusTotal API key and it checks public IPs in the background without freezing the terminal UI.
 
@@ -12,29 +12,29 @@ Python 3.12+ and `uv`.
 uv sync
 ```
 
-This installs `rich` and exposes the `pyth-script` command in editable mode.
+This installs `rich` and exposes the `log-analysis-script` command in editable mode.
 
 ## Usage
 
 Watch a single file:
 
 ```bash
-uv run pyth-script samples/hola.txt
+uv run log-analysis-script samples/hola.txt
 ```
 
 Adjust the window and threshold (defaults are 60 seconds and 10 events):
 
 ```bash
-uv run pyth-script samples/hola.txt --window 10 --threshold 5
+uv run log-analysis-script samples/hola.txt --window 10 --threshold 5
 ```
 
 Watch top-level `.log` and `.txt` files in a directory, enrich public IPs with VirusTotal, and save detected bursts to JSON on exit:
 
 ```bash
-uv run pyth-script /var/log/nginx --vt-key YOUR_API_KEY --output bursts.json
+uv run log-analysis-script /var/log/nginx --vt-key YOUR_API_KEY --output bursts.json
 ```
 
-You can also run it as a module with `uv run python -m pyth_script <path>`.
+You can also run it as a module with `uv run python -m log_analysis_script <path>`.
 
 ### Options
 
@@ -61,7 +61,7 @@ Pressing `Ctrl+C` cancels active tasks, prints a summary in the terminal, and wr
 Start the monitor in one terminal:
 
 ```bash
-uv run pyth-script samples/hola.txt --window 10 --threshold 5
+uv run log-analysis-script samples/hola.txt --window 10 --threshold 5
 ```
 
 Append five lines with the current timestamp from another terminal:
@@ -77,7 +77,7 @@ The sample IPs (`198.51.100.x`, `203.0.113.x`, `10.x`, `172.16.x`) are private o
 ## Layout
 
 ```text
-src/pyth_script/
+src/log_analysis_script/
 ├── __init__.py
 ├── __main__.py   # CLI, App class, and asyncio loop
 ├── event.py      # Event dataclass
