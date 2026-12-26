@@ -20,3 +20,15 @@ sin fecha pero con ip 198.51.100.50
 otro basurero 203.0.113.99 aqui
 garbage 172.16.9.9 sin formato
 linea rota 10.9.8.7
+Dec 26 22:59:21 web01 nginx[9001]: 198.51.100.77 "POST /wp-login.php HTTP/1.1" 404 128 "-" "nikto/2.5"
+Dec 26 22:59:21 web01 nginx[9002]: 198.51.100.77 "GET /admin HTTP/1.1" 403 128 "-" "nikto/2.5"
+Dec 26 22:59:21 web01 nginx[9003]: 198.51.100.77 "GET /.env HTTP/1.1" 403 128 "-" "nikto/2.5"
+Dec 26 22:59:22 web01 nginx[9004]: 198.51.100.77 "GET /config.php HTTP/1.1" 404 128 "-" "nikto/2.5"
+Dec 26 22:59:22 web01 nginx[9005]: 198.51.100.77 "POST /xmlrpc.php HTTP/1.1" 400 128 "-" "nikto/2.5"
+Dec 26 22:59:22 web01 nginx[9006]: 198.51.100.77 "GET /api/v1/users HTTP/1.1" 401 128 "-" "nikto/2.5"
+Dec 26 22:59:23 web01 nginx[9007]: 198.51.100.77 "GET /phpmyadmin HTTP/1.1" 404 128 "-" "nikto/2.5"
+Dec 26 22:59:23 web01 nginx[9008]: 198.51.100.77 "GET /robots.txt HTTP/1.1" 200 128 "-" "nikto/2.5"
+Dec 26 22:59:23 web01 nginx[9009]: 198.51.100.77 "GET /backup.sql HTTP/1.1" 404 128 "-" "nikto/2.5"
+Dec 26 22:59:24 web01 nginx[9010]: 198.51.100.77 "GET /server-status HTTP/1.1" 403 128 "-" "nikto/2.5"
+Dec 26 22:59:24 web01 nginx[9011]: 198.51.100.77 "POST /login HTTP/1.1" 401 128 "-" "nikto/2.5"
+Dec 26 22:59:24 web01 nginx[9012]: 198.51.100.77 "GET /shell.php HTTP/1.1" 404 128 "-" "nikto/2.5"

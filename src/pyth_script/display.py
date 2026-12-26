@@ -7,6 +7,7 @@ from rich.live import Live
 from rich.panel import Panel
 from rich.table import Table
 
+from .burst import Burst
 from .event import Event
 from .window import Window
 
@@ -40,13 +41,21 @@ def show_event(ev: Event) -> None:
 class Dashboard:
     """Live panel: recent events, active entities and counters."""
 
-    def __init__(self, window: Window, max_events: int = 15):
+    def __init__(
+        self,
+        window: Window,
+        active_bursts: dict[str, Burst],
+        closed_bursts: list[Burst],
+        max_events: int = 15,
+    ):
         self.window = window
+        self.active_bursts = active_bursts
+        self.closed_bursts = closed_bursts
         self.max_events = max_events
         self.recent: deque[Event] = deque(maxlen=max_events)
         self.parsed = 0
         self.malformed = 0
-        self.bursts = 0
+        self.burst_count = 0
         self.last_burst = "-"
         self.malformed_lines: deque[str] = deque(maxlen=10)
 
@@ -54,7 +63,7 @@ class Dashboard:
         self.parsed += 1
         self.recent.append(ev)
         if burst:
-            self.bursts += 1
+            self.burst_count += 1
             self.last_burst = f"{ev.source_ip} at {ev.timestamp:%H:%M:%S}"
 
     def add_malformed(self, raw: str) -> None:
@@ -103,11 +112,39 @@ class Dashboard:
             table.add_row(line[:60])
         return table
 
+    def _bursts_table(self, max_rows: int = 10) -> Table:
+        total = len(self.active_bursts) + len(self.closed_bursts)
+        table = Table(title=f"Bursts ({len(self.active_bursts)} active / {total} total)", expand=True)
+        for col in ("state", "level", "ip", "count", "window", "codes", "paths"):
+            table.add_column(col)
+
+        active_rows = [
+            ("active", b)
+            for b in sorted(self.active_bursts.values(), key=lambda b: b.end, reverse=True)
+        ]
+        closed_rows = [("closed", b) for b in reversed(self.closed_bursts)]
+        for state, b in (active_rows + closed_rows)[:max_rows]:
+            state_txt = "[yellow]active[/yellow]" if state == "active" else "[dim]closed[/dim]"
+            level_txt = f"[yellow]{b.level}[/yellow]" if b.level == "warning" else f"[red]{b.level}[/red]"
+            codes = ",".join(str(c) for c in sorted(b.status_codes)) or "-"
+            paths = ", ".join(sorted(b.paths)) or "-"
+            window_txt = f"{b.start:%H:%M:%S}-{b.end:%H:%M:%S}"
+            table.add_row(
+                state_txt,
+                level_txt,
+                b.ip,
+                str(b.count),
+                window_txt,
+                codes,
+                paths[:40],
+            )
+        return table
+
     def _stats_panel(self) -> Panel:
         body = (
             f"parsed: [green]{self.parsed}[/green]  "
             f"malformed: [red]{self.malformed}[/red]  "
-            f"bursts: [yellow]{self.bursts}[/yellow]\n"
+            f"bursts: [yellow]{self.burst_count}[/yellow]\n"
             f"last burst: {self.last_burst}"
         )
         return Panel(body, title="Counters")
@@ -115,7 +152,8 @@ class Dashboard:
     def render(self) -> Layout:
         layout = Layout()
         layout.split_column(
-            Layout(name="events", ratio=3),
+            Layout(name="events", ratio=2),
+            Layout(name="bursts", ratio=2),
             Layout(name="bottom", ratio=2),
         )
         layout["bottom"].split_row(
@@ -124,6 +162,7 @@ class Dashboard:
             Layout(name="stats", size=40),
         )
         layout["events"].update(Panel(self._events_table()))
+        layout["bursts"].update(Panel(self._bursts_table()))
         layout["entities"].update(Panel(self._entities_table()))
         layout["malformed"].update(Panel(self._malformed_table()))
         layout["stats"].update(self._stats_panel())
