@@ -1,7 +1,7 @@
 [project]
 name = "pyth-script"
 version = "0.1.0"
-description = "Add your description here"
+description = "Real-time async log monitor with sliding-window burst detection and optional VirusTotal enrichment"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

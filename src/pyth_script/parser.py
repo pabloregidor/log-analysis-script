@@ -60,9 +60,9 @@ def ts_converter(datetext: str) -> datetime | None:
         
     return None
 
-def _group(m, nombre):
+def _group(m, name):
     try:
-        return m.group(nombre)
+        return m.group(name)
     except IndexError:
         return None
 

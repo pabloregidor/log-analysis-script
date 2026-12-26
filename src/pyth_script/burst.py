@@ -18,6 +18,7 @@ class Burst:
     sources: set[str] = field(default_factory=set)
     hosts: set[str] = field(default_factory=set)
     level: str = "warning"
+    vt_verdict: str = "-"
     sample_raw: str = ""
 
     def add_event(self, ev: Event) -> None:

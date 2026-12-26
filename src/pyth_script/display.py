@@ -96,13 +96,13 @@ class Dashboard:
         table = Table(title="Active entities", expand=True)
         for col in ("ip", "events", "last_seen"):
             table.add_column(col)
-        for ip, cola in sorted(
+        for ip, queue in sorted(
             self.window.event_queue.items(),
             key=lambda kv: len(kv[1]), reverse=True,
         ):
-            if not cola:
+            if not queue:
                 continue
-            table.add_row(ip, str(len(cola)), cola[-1][0].strftime("%H:%M:%S"))
+            table.add_row(ip, str(len(queue)), queue[-1][0].strftime("%H:%M:%S"))
         return table
 
     def _malformed_table(self) -> Table:
@@ -115,7 +115,7 @@ class Dashboard:
     def _bursts_table(self, max_rows: int = 10) -> Table:
         total = len(self.active_bursts) + len(self.closed_bursts)
         table = Table(title=f"Bursts ({len(self.active_bursts)} active / {total} total)", expand=True)
-        for col in ("state", "level", "ip", "count", "window", "codes", "paths"):
+        for col in ("state", "level", "ip", "count", "window", "codes", "vt", "paths"):
             table.add_column(col)
 
         active_rows = [
@@ -126,6 +126,14 @@ class Dashboard:
         for state, b in (active_rows + closed_rows)[:max_rows]:
             state_txt = "[yellow]active[/yellow]" if state == "active" else "[dim]closed[/dim]"
             level_txt = f"[yellow]{b.level}[/yellow]" if b.level == "warning" else f"[red]{b.level}[/red]"
+            if "mal" in b.vt_verdict:
+                vt_txt = f"[red]{b.vt_verdict}[/red]"
+            elif "susp" in b.vt_verdict:
+                vt_txt = f"[yellow]{b.vt_verdict}[/yellow]"
+            elif "clean" in b.vt_verdict:
+                vt_txt = f"[green]{b.vt_verdict}[/green]"
+            else:
+                vt_txt = f"[dim]{b.vt_verdict}[/dim]"
             codes = ",".join(str(c) for c in sorted(b.status_codes)) or "-"
             paths = ", ".join(sorted(b.paths)) or "-"
             window_txt = f"{b.start:%H:%M:%S}-{b.end:%H:%M:%S}"
@@ -136,6 +144,7 @@ class Dashboard:
                 str(b.count),
                 window_txt,
                 codes,
+                vt_txt,
                 paths[:40],
             )
         return table

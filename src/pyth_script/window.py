@@ -22,9 +22,9 @@ class Window:
 
     def insert(self,event: Event) -> bool:
         self.manage(event)
-        # devuelve True en CADA evento mientras la entidad siga por encima
-        # del umbral, no solo en el primero. La deduplicacion/cooldown para que
-        # una rafaga larga genere un unico aviso va en la capa de avisos.
+        # Returns True on EVERY event while the entity stays at or above the
+        # threshold, not just the first one. Deduplication/cooldown so a long
+        # burst emits a single alert is handled in the burst layer.
         if len(self.event_queue[event.source_ip]) >= self.threshold:
             return True
         return False
