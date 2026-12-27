@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -17,12 +18,24 @@ from .window import Window
 
 
 LOG_EXTENSIONS = {".log", ".txt"}
+RE_AUTH_FAILURE = re.compile(
+    r"Failed (password|publickey)|authentication failure",
+    re.IGNORECASE,
+)
+
+
+def _is_error_event(ev: Event) -> bool:
+    if ev.source == "auth":
+        return bool(RE_AUTH_FAILURE.search(ev.raw))
+    return ev.status_code is not None and ev.status_code >= 400
 
 
 class App:
     focus_path: Path
     window: Window
     vt_key: str | None
+    from_start: bool
+    all_events: bool
     is_dir: bool
     dashboard: Dashboard
     bursts: dict[str, Burst]
@@ -32,10 +45,20 @@ class App:
     _tail_tasks: dict[Path, asyncio.Task[None]]
     _vt_tasks: set[asyncio.Task[None]]
 
-    def __init__(self, path: str, window: int, threshold: int, vt_key: str | None):
+    def __init__(
+        self,
+        path: str,
+        window: int,
+        threshold: int,
+        vt_key: str | None,
+        from_start: bool = False,
+        all_events: bool = False,
+    ):
         self.focus_path = Path(path)
         self.window = Window(window, threshold)
         self.vt_key = vt_key
+        self.from_start = from_start
+        self.all_events = all_events
         self.vt_client = VTClient(vt_key) if vt_key else None
         if not self.focus_path.exists():
             sys.exit("Path not found")
@@ -51,7 +74,7 @@ class App:
         source_task = (
             self._watch_dir(self.focus_path)
             if self.is_dir
-            else self._tail_file(self.focus_path)
+            else self._tail_file(self.focus_path, from_start=self.from_start)
         )
         try:
             with Live(self.dashboard.render(), console=console, refresh_per_second=2) as live:
@@ -114,7 +137,7 @@ class App:
 
                 for path in current - self._tail_tasks.keys():
                     self._tail_tasks[path] = asyncio.create_task(
-                        self._tail_file(path, from_start=not first_scan)
+                        self._tail_file(path, from_start=self.from_start or not first_scan)
                     )
 
                 for path in self._tail_tasks.keys() - current:
@@ -132,7 +155,7 @@ class App:
 
     def _handle_event(self, ev: Event) -> None:
         is_new_burst = False
-        if self.window.insert(ev):
+        if (self.all_events or _is_error_event(ev)) and self.window.insert(ev):
             ip = ev.source_ip
             if ip not in self.bursts:
                 events = (e for _, e in self.window.event_queue[ip])
@@ -225,15 +248,24 @@ def main():
     parser = argparse.ArgumentParser(
         description="Analyze a log file or directory in real time for IP bursts and IoCs."
     )
-    parser.add_argument("path")                                 #File or directory
-    parser.add_argument("--window", type=int, default=60)       #Time of the sliding window
-    parser.add_argument("--threshold", type=int, default=10)    #The number of errors to warning
-    parser.add_argument("--vt-key")                             #VirusTotal api key
-    parser.add_argument("--output")                             #Optional JSON output for detected bursts
+    parser.add_argument("path")                                 # File or directory
+    parser.add_argument("--window", type=int, default=60)       # Sliding window in seconds
+    parser.add_argument("--threshold", type=int, default=10)    # Events needed to open a burst
+    parser.add_argument("--vt-key", default=os.getenv("VT_API_KEY"))  # VirusTotal API key
+    parser.add_argument("--output")                             # Optional JSON output for detected bursts
+    parser.add_argument("--from-start", action="store_true")    # Read existing lines on startup
+    parser.add_argument("--all-events", action="store_true")    # Count non-error events toward bursts
 
     args = parser.parse_args()
 
-    app = App(args.path, args.window, args.threshold, args.vt_key)
+    app = App(
+        args.path,
+        args.window,
+        args.threshold,
+        args.vt_key,
+        from_start=args.from_start,
+        all_events=args.all_events,
+    )
     try:
         asyncio.run(app.run())
     except KeyboardInterrupt:

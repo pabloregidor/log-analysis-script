@@ -1,5 +1,5 @@
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from .event import Event
 
 PREDEFINED = [
@@ -22,12 +22,12 @@ PREDEFINED = [
 RE_IPV4 = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
 RE_IPV6 = re.compile(r'\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b|\b(?:[0-9a-fA-F]{1,4}:){1,7}:[0-9a-fA-F]{1,4}\b')
 RE_TS = re.compile(r'\[(?P<ts>[^\]]+)\]|(?P<iso>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})')
-RE_STATUS_QUOTED = re.compile(r'"\s*(?P<status>\d{3})\b')
-RE_STATUS_BARE = re.compile(r'\b(?P<status2>\d{3})\b')
+RE_STATUS_QUOTED = re.compile(r'"\s*(?P<status>[1-5]\d{2})\b')
+RE_STATUS_BARE = re.compile(r'(?<![.\d])(?P<status2>[1-5]\d{2})(?![.\d])')
 
 def _status(line: str) -> int | None:
     m = RE_STATUS_QUOTED.search(line) or RE_STATUS_BARE.search(line)
-    return int(m.group("status") or m.group("status2")) if m else None
+    return int(m.group(1)) if m else None
 
 RE_REQUEST = re.compile(r'"(?P<method>[A-Z]+) (?P<path>\S+)[^"]*"')
 RE_UA = re.compile(r'"(?P<ua>[^"]*)"\s*$')
@@ -54,10 +54,13 @@ TS_FORMATS = [
 def ts_converter(datetext: str) -> datetime | None:
     for form in TS_FORMATS:
         try:
-            return datetime.strptime(datetext, form)
+            dt = datetime.strptime(datetext, form)
         except ValueError:
             continue
-        
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+
     return None
 
 def _group(m, name):
@@ -80,13 +83,13 @@ def parse(log:str) -> Event | None:
                 ipsearch = RE_IPV4.search(line) or RE_IPV6.search(line) 
                 ip = ipsearch.group(0) if ipsearch else ""
 
-            if ts is None:
+            if ts is None or not ip:
                 return None
             if ts.year == 1900:
-                ts = ts.replace(year=datetime.now().year)
+                ts = ts.replace(year=datetime.now(tz=timezone.utc).year)
 
-            
             status = _group(normalize, "status")
+            kind = "auth" if _is_auth(line) else "web"
 
             if name == "syslog":
                 msg = normalize.group("msg")
@@ -95,7 +98,7 @@ def parse(log:str) -> Event | None:
                 web = {
                     "method": req.group("method") if req else None,
                     "path": req.group("path") if req else None,
-                    "status_code": _status(msg),
+                    "status_code": None if kind == "auth" else _status(msg),
                     "user_agent": ua.group("ua") if ua else None,
                 }
             else:
@@ -105,8 +108,6 @@ def parse(log:str) -> Event | None:
                     "status_code": int(status) if status else None,
                     "user_agent": _group(normalize, "ua"),
                 }
-
-            kind = "auth" if _is_auth(line) else "web"
 
             return Event(
                 timestamp=ts,
@@ -128,17 +129,18 @@ def heuristic(log: str) -> Event | None:
     if ip and ts:
         req = RE_REQUEST.search(log)
         ua = RE_UA.search(log)
+        kind = "auth" if _is_auth(log) else "web"
         return Event(
-            timestamp = ts,
-            source_ip = ip.group(0),
-            event_type = "auth" if _is_auth(log) else "web",
-            source = "auth" if _is_auth(log) else "web",
-            host = "",
-            raw = log,
-            path = req.group("path") if req else None,
-            method = req.group("method") if req else None,
-            status_code = _status(log),
-            user_agent = ua.group("ua") if ua else None
+            timestamp=ts,
+            source_ip=ip.group(0),
+            event_type=kind,
+            source=kind,
+            host="",
+            raw=log,
+            path=req.group("path") if req else None,
+            method=req.group("method") if req else None,
+            status_code=None if kind == "auth" else _status(log),
+            user_agent=ua.group("ua") if ua else None,
         )
     return None
 
